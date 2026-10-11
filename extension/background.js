@@ -248,6 +248,16 @@ chrome.runtime.onInstalled.addListener((details) => {
     }
   });
 
+  // ── ONE-TIME SESSION HISTORY MIGRATION ──
+  // Prune legacy bloated storage for existing users
+  chrome.storage.local.get(["sessionHistory"], (result) => {
+    if (result.sessionHistory && result.sessionHistory.length > 20) {
+      const pruned = result.sessionHistory.slice(result.sessionHistory.length - 20);
+      chrome.storage.local.set({ sessionHistory: pruned });
+      console.log(`[DezignSnap] Pruned sessionHistory from ${result.sessionHistory.length} to 20 entries.`);
+    }
+  });
+
   if (details.reason === "install") {
     chrome.storage.local.get(
       ["instructionPresets", "activeProvider", "hudPosition", "hudCollapsed", "aiMode", "sessionHistory"],
@@ -844,7 +854,10 @@ async function executeConversationTurn({
   });
 }
 
-const MAX_SESSION_HISTORY = 50;
+// ── SESSION HISTORY PRUNING ──
+// Keep maximum 20 sessions to prevent storage bloat
+// Older sessions are removed automatically
+const MAX_SESSIONS = 20;
 
 async function upsertSessionHistoryFromConv(conv, tab) {
   const { sessionHistory = [] } = await chrome.storage.local.get(["sessionHistory"]);
@@ -875,10 +888,14 @@ async function upsertSessionHistoryFromConv(conv, tab) {
     sessionHistory[idx] = entry;
   } else {
     sessionHistory.push(entry);
-    if (sessionHistory.length > MAX_SESSION_HISTORY) {
-      sessionHistory.splice(0, sessionHistory.length - MAX_SESSION_HISTORY);
-    }
   }
+
+  // Keep maximum 20 sessions to prevent storage bloat
+  if (sessionHistory.length > MAX_SESSIONS) {
+    // Remove oldest entries, keep newest MAX_SESSIONS
+    sessionHistory = sessionHistory.slice(sessionHistory.length - MAX_SESSIONS);
+  }
+
   await chrome.storage.local.set({ sessionHistory });
 }
 

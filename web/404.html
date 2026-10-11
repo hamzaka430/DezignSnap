@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="refresh" content="5;url=/">
+  <title>Page Not Found — DezignSnap</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: #0f0f0f;
+      color: #f4ede4;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+    }
+    .container { max-width: 480px; }
+    .icon { font-size: 64px; margin-bottom: 24px; }
+    h1 {
+      font-size: 48px;
+      font-weight: 700;
+      color: #4a154b;
+      letter-spacing: -0.576px;
+      margin-bottom: 8px;
+    }
+    h2 {
+      font-size: 22px;
+      font-weight: 600;
+      color: #f4ede4;
+      margin-bottom: 16px;
+    }
+    p {
+      font-size: 16px;
+      color: #696969;
+      line-height: 1.6;
+      margin-bottom: 32px;
+    }
+    .countdown {
+      color: #4a154b;
+      font-weight: 700;
+    }
+    .btn {
+      display: inline-block;
+      background: #4a154b;
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 700;
+      padding: 14px 28px;
+      border-radius: 90px;
+      text-decoration: none;
+      transition: background 0.15s;
+    }
+    .btn:hover { background: #611f69; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="icon">🔍</div>
+    <h1>404</h1>
+    <h2>Page Not Found</h2>
+    <p>
+      This page doesn't exist or has been moved.<br>
+      Redirecting to homepage in <span class="countdown" id="count">5</span> seconds...
+    </p>
+    <a href="/" class="btn">Go to Homepage</a>
+  </div>
+  <script>
+    let n = 5;
+    const el = document.getElementById('count');
+    const timer = setInterval(() => {
+      n--;
+      el.textContent = n;
+      if (n <= 0) {
+        clearInterval(timer);
+        window.location.href = '/';
+      }
+    }, 1000);
+  </script>
+</body>
+</html>
