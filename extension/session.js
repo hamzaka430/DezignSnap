@@ -126,13 +126,22 @@ function renderPreview(history) {
       body = `<div class="turn user-turn"><strong>Instruction:</strong> ${formatPreviewMarkdown(e.instruction)}</div><div class="turn ai-turn"><strong>Answer:</strong> ${formatPreviewMarkdown(e.answer)}</div>`;
     }
 
+    const safeImgSrc = (isSafeImageDataUrl(e.screenshot) ? e.screenshot : (isSafeImageDataUrl(e.thumbnail) ? e.thumbnail : null));
+
     div.innerHTML = `
       <div class="meta">#${i + 1} • ${escapeHtml(e.pageTitle || e.pageUrl || "Webpage")} • ${date}${e.provider ? " • Engine: " + escapeHtml(e.provider) : ""}</div>
       ${body}
-      ${(e.screenshot || e.thumbnail) ? `<div style="margin-top: 14px;"><a href="${e.screenshot || e.thumbnail}" target="_blank" title="Click to view original high-resolution screenshot" style="display: inline-block; max-width: 100%; text-decoration: none;"><img src="${e.screenshot || e.thumbnail}" alt="Screenshot" style="max-width: 100%; max-height: 460px; border-radius: 10px; border: 1.5px solid rgba(74, 21, 75, 0.18); display: block; box-shadow: 0 4px 14px rgba(0,0,0,0.06); cursor: zoom-in;" /></a><div style="font-size: 11px; font-weight: 600; color: #4a154b; margin-top: 6px; display: inline-flex; align-items: center; gap: 4px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg> High-Resolution Screenshot (Click to enlarge)</div></div>` : ""}
+      ${safeImgSrc ? `<div style="margin-top: 14px;"><a href="${safeImgSrc}" target="_blank" title="Click to view original high-resolution screenshot" style="display: inline-block; max-width: 100%; text-decoration: none;"><img src="${safeImgSrc}" alt="Screenshot" style="max-width: 100%; max-height: 460px; border-radius: 10px; border: 1.5px solid rgba(74, 21, 75, 0.18); display: block; box-shadow: 0 4px 14px rgba(0,0,0,0.06); cursor: zoom-in;" /></a><div style="font-size: 11px; font-weight: 600; color: #4a154b; margin-top: 6px; display: inline-flex; align-items: center; gap: 4px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg> High-Resolution Screenshot (Click to enlarge)</div></div>` : ""}
     `;
     entriesEl.appendChild(div);
   });
+}
+
+function isSafeImageDataUrl(url) {
+  if (!url || typeof url !== "string") return false;
+  return url.startsWith("data:image/png;base64,") || 
+         url.startsWith("data:image/jpeg;base64,") || 
+         url.startsWith("data:image/webp;base64,");
 }
 
 function formatPreviewMarkdown(text) {
