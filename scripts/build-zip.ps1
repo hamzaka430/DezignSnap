@@ -7,7 +7,11 @@ if (-not (Test-Path $distDir)) {
     New-Item -ItemType Directory -Path $distDir -Force | Out-Null
 }
 
-$dest = Join-Path $distDir "dezignsnap-v2.1.1.zip"
+$manifestPath = Join-Path $extensionDir "manifest.json"
+$manifestJson = Get-Content $manifestPath -Raw | ConvertFrom-Json
+$version = $manifestJson.version
+
+$dest = Join-Path $distDir "dezignsnap-v$version.zip"
 if (Test-Path $dest) {
     Remove-Item $dest -Force
 }

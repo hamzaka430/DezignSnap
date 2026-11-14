@@ -54,16 +54,19 @@ async function init() {
 
 function renderPresetOptions(instructionPresets, activePresetId) {
   presetSelect.innerHTML = "";
+  const currentActive = activePresetId || "none";
   if (!instructionPresets || instructionPresets.length === 0) {
     const opt = document.createElement("option");
-    opt.textContent = "General Page Helper";
+    opt.value = "none";
+    opt.textContent = "None — Clean & Direct (Default)";
+    opt.selected = true;
     presetSelect.appendChild(opt);
   } else {
     instructionPresets.forEach((p) => {
       const opt = document.createElement("option");
       opt.value = p.id;
       opt.textContent = p.name;
-      if (p.id === activePresetId) opt.selected = true;
+      if (p.id === currentActive) opt.selected = true;
       presetSelect.appendChild(opt);
     });
   }

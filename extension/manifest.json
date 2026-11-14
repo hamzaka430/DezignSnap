@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "DezignSnap — AI Visual Assistant",
-  "version": "2.1.1",
+  "version": "2.1.2",
   "author": "Muhammad Hamza / Dezignwise",
   "homepage_url": "https://dezignsnap.dezignwise.com",
   "description": "Capture screenshots or snip areas for instant visual AI answers, MCQ solving, and UI audit powered by Groq, Gemini, and GPT-4o.",

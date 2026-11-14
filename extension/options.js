@@ -33,6 +33,11 @@ const resetPresetsBtn = document.getElementById("resetPresetsBtn");
 
 const DEFAULT_PRESETS = [
   {
+    id: "none",
+    name: "None — Clean & Direct (Default)",
+    text: "",
+  },
+  {
     id: "default",
     name: "General Page Helper & Assistant",
     text: "Visually analyze this page or screenshot. Explain what is visible, summarize the key information, answer any question I have asked, and highlight important buttons or next steps. Be direct, clear, and helpful.",
@@ -171,13 +176,23 @@ async function init() {
   let activeList = instructionPresets;
   if (!activeList || activeList.length === 0) {
     activeList = [...DEFAULT_PRESETS];
+    activePresetId = "none";
     presetsUpdated = true;
   } else {
+    // Ensure "none" preset exists at index 0
+    if (!activeList.some((p) => p.id === "none")) {
+      const nonePreset = DEFAULT_PRESETS.find((p) => p.id === "none");
+      if (nonePreset) {
+        activeList.unshift(nonePreset);
+        presetsUpdated = true;
+      }
+    }
     // Check if default preset has old name or mismatched text
     const defPreset = activeList.find((p) => p.id === "default");
-    if (defPreset && (defPreset.name === "General page & problem solver" || defPreset.text.includes("If this contains a question, quiz, or problem, solve it accurately from first principles"))) {
-      defPreset.name = "General Page Helper & Assistant";
-      defPreset.text = DEFAULT_PRESETS[0].text;
+    const stdDef = DEFAULT_PRESETS.find((p) => p.id === "default");
+    if (defPreset && stdDef && (defPreset.name === "General page & problem solver" || defPreset.text.includes("If this contains a question, quiz, or problem, solve it accurately from first principles"))) {
+      defPreset.name = stdDef.name;
+      defPreset.text = stdDef.text;
       presetsUpdated = true;
     }
     // Ensure task_copilot exists
@@ -190,9 +205,10 @@ async function init() {
     }
     // Ensure quiz_solver has verified name and text
     const quizPreset = activeList.find((p) => p.id === "quiz_solver");
-    if (quizPreset && (!quizPreset.name.includes("First-Principles") || quizPreset.name.includes("🎯"))) {
-      quizPreset.name = "Verified Quiz & MCQ Solver (First-Principles)";
-      quizPreset.text = DEFAULT_PRESETS.find((p) => p.id === "quiz_solver").text;
+    const stdQuiz = DEFAULT_PRESETS.find((p) => p.id === "quiz_solver");
+    if (quizPreset && stdQuiz && (!quizPreset.name.includes("First-Principles") || quizPreset.name.includes("🎯"))) {
+      quizPreset.name = stdQuiz.name;
+      quizPreset.text = stdQuiz.text;
       presetsUpdated = true;
     }
     // Add other standard presets if missing
@@ -207,12 +223,17 @@ async function init() {
     }
   }
 
+  if (!activePresetId) {
+    activePresetId = "none";
+    presetsUpdated = true;
+  }
+
   if (presetsUpdated) {
-    await chrome.storage.local.set({ instructionPresets: activeList, activePresetId: activePresetId || activeList[0].id });
+    await chrome.storage.local.set({ instructionPresets: activeList, activePresetId });
   }
 
   setActiveProviderCard(activeProvider);
-  renderPresets(activeList, activePresetId || activeList[0].id);
+  renderPresets(activeList, activePresetId);
   historyCount.textContent = sessionHistory.length;
 }
 
@@ -338,16 +359,25 @@ function renderPresets(presets, activeId) {
   presets.forEach((preset) => {
     const isActive = preset.id === activeId;
     const safeId = escapeHtml(preset.id);
+    const isNone = preset.id === "none";
     const div = document.createElement("div");
     div.className = "preset" + (isActive ? " active" : "");
+    const displayText = isNone
+      ? "No mode applied. Clear, neutral visual analysis without any preset persona or extra prompt."
+      : escapeHtml(preset.text);
+    const actionsHtml = isNone
+      ? '<span style="font-size: 11px; color: #6b7280; font-style: italic;">Default (No Persona)</span>'
+      : `
+          <button class="ghost edit-btn" data-id="${safeId}">Edit</button>
+          <button class="ghost delete-btn" data-id="${safeId}">Delete</button>
+        `;
     div.innerHTML = `
       <input type="radio" name="activePreset" ${isActive ? "checked" : ""} data-id="${safeId}" />
       <div class="preset-body">
         <div class="preset-name">${escapeHtml(preset.name)}</div>
-        <div class="preset-text">${escapeHtml(preset.text)}</div>
+        <div class="preset-text">${displayText}</div>
         <div class="preset-actions">
-          <button class="ghost edit-btn" data-id="${safeId}">Edit</button>
-          <button class="ghost delete-btn" data-id="${safeId}">Delete</button>
+          ${actionsHtml}
         </div>
       </div>
     `;
@@ -515,12 +545,12 @@ const ticketMailtoBtn = document.getElementById("ticketMailtoBtn");
 const ticketStatus = document.getElementById("ticketStatus");
 
 function getDiagnosticsText() {
-  const manifest = chrome.runtime?.getManifest ? chrome.runtime.getManifest() : { version: "2.1.1" };
+  const manifest = chrome.runtime?.getManifest ? chrome.runtime.getManifest() : { version: "2.1.2" };
   const activeCard = document.querySelector(".radio-card.active");
   const provider = activeCard ? activeCard.dataset.provider : "unknown";
   return [
     "--- System & Extension Diagnostics ---",
-    `Extension: DezignSnap v${manifest.version || "2.1.1"} (Manifest V3)`,
+    `Extension: DezignSnap v${manifest.version || "2.1.2"} (Manifest V3)`,
     `Active AI Provider: ${provider}`,
     `Platform: ${navigator.platform || "Windows"}`,
     `User Agent: ${navigator.userAgent}`,

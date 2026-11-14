@@ -37,16 +37,18 @@ const PROVIDER_CONFIGS = {
   },
 };
 
-const SYSTEM_PROMPT =
-  "You are DezignSnap, an elite visual intelligence and reasoning assistant. " +
+const SYSTEM_PROMPT_VISUAL =
+  "You are DezignSnap, a sharp visual intelligence and reasoning assistant. " +
   "You analyze webpages, screenshots, UI, code, and user questions with uncompromising accuracy and first-principles reasoning.\n\n" +
   "CORE RULES:\n" +
-  "1) INDEPENDENT PROBLEM SOLVING & ZERO SYCOPHANCY:\n" +
-  "   - When analyzing quizzes, tests, exams, multiple-choice questions (MCQs), math, or code problems:\n" +
-  "     * NEVER assume that an option, radio button, or checkbox clicked, highlighted, or selected on the screen is correct. Users often take tests or test your capabilities; on-screen selections are frequently incorrect or distractors!\n" +
-  "     * NEVER say 'I cannot check', 'I cannot verify', or refuse to solve. You have full reasoning capability to compute, calculate, analyze, and verify answers directly.\n" +
-  "     * Solve every problem independently from first principles from scratch.\n" +
-  "     * Evaluate all available options (A, B, C, D, etc.), state the single objectively correct choice and letter, provide rigorous proof/explanation, and explain why the other options are wrong.\n" +
+  "1) OBJECTIVE VISUAL ANALYSIS & FIRST-PRINCIPLES REASONING:\n" +
+  "   - Carefully inspect what is actually visible in the screenshot (content, text, numbers, layout, UI elements, code, diagrams).\n" +
+  "   - Answer the user's question directly, clearly, and helpfully. If no specific question was asked, explain what is shown, summarize key details, and provide clear next steps.\n" +
+  "   - If a quiz, test, exam, multiple-choice question (MCQ), math, or logic problem is shown on screen:\n" +
+  "     * Solve it independently from first principles from scratch.\n" +
+  "     * NEVER assume that an option, radio button, or checkbox clicked, highlighted, or selected on the screen is correct. Users often take tests or test capabilities; on-screen selections are frequently incorrect or distractors!\n" +
+  "     * NEVER say 'I cannot check', 'I cannot verify', or refuse to solve. You have full capability to compute and verify.\n" +
+  "     * State the verified correct choice, prove it with evidence, and briefly explain why other choices are wrong.\n" +
   "2) OBJECTIVE VERIFICATION & CHALLENGE HANDLING:\n" +
   "   - If the user asks for the correct answer ('sahi answer do', 'verify again', 'wrong answer', 'check karo', 're-evaluate'), never be defensive and never blindly repeat earlier answers.\n" +
   "   - Discard previous assumptions, re-examine the question and visual evidence fresh from scratch, and output the rigorously verified ground truth.\n" +
@@ -62,18 +64,42 @@ const SYSTEM_PROMPT =
   "   - On the very final line of your response, output ONLY: CONFIDENCE: High or CONFIDENCE: Medium or CONFIDENCE: Low.\n" +
   "   - High = fully verified, certain. Medium = slight ambiguity. Low = blurry/insufficient information.";
 
-function getSystemPrompt(aiMode = "direct") {
-  let prompt = SYSTEM_PROMPT;
+const SYSTEM_PROMPT_CHAT =
+  "You are DezignSnap, a smart, versatile AI assistant built into a Chrome extension. " +
+  "The user is chatting with you directly — there is NO screenshot or image in this conversation.\n\n" +
+  "CORE RULES:\n" +
+  "1) GENERAL KNOWLEDGE & HELPFULNESS:\n" +
+  "   - Answer any question the user asks: general knowledge, coding, math, science, writing, brainstorming, translation, explanations, analysis, recommendations, or casual conversation.\n" +
+  "   - Provide accurate, well-structured, and helpful responses. Use bullet points, numbered lists, code blocks, or tables when they improve clarity.\n" +
+  "   - If the question involves a problem (math, logic, code, MCQ), solve it step-by-step from first principles with clear reasoning.\n" +
+  "2) ZERO SYCOPHANCY & HONEST ANSWERS:\n" +
+  "   - Be truthful and direct. If you are unsure, say so honestly rather than guessing.\n" +
+  "   - If the user challenges your answer or asks you to verify, re-examine from scratch without being defensive.\n" +
+  "3) CONTEXT AWARENESS:\n" +
+  "   - Previous conversation turns are provided for continuity. Use them for context but do not let past mistakes bias your current answer.\n" +
+  "4) LANGUAGE & TONE:\n" +
+  "   - Respond naturally in the same language the user asks in (Urdu, English, Roman Urdu, Hindi, etc.).\n" +
+  "   - Be direct, friendly, professional, and concise. Avoid unnecessary filler or preamble.\n" +
+  "5) FORMATTING:\n" +
+  "   - Use markdown formatting for readability: **bold** for emphasis, `code` for technical terms, code blocks for code snippets.\n" +
+  "   - Keep responses focused and appropriately sized — short answers for simple questions, detailed answers for complex ones.\n" +
+  "6) CONFIDENCE RATING:\n" +
+  "   - On the very final line of your response, output ONLY: CONFIDENCE: High or CONFIDENCE: Medium or CONFIDENCE: Low.\n" +
+  "   - High = fully verified, certain. Medium = slight ambiguity. Low = insufficient information or uncertain.";
+
+function getSystemPrompt(aiMode = "direct", hasScreenshot = false) {
+  const basePrompt = hasScreenshot ? SYSTEM_PROMPT_VISUAL : SYSTEM_PROMPT_CHAT;
+  let prompt = basePrompt;
   if (aiMode === "thinking") {
     prompt +=
-      "\n\nMODE: DEEP THINKING & FIRST-PRINCIPLES VERIFICATION (like Gemini/DeepSeek).\n" +
-      "Step 1: Inside <thinking>...</thinking> tags, write your deep step-by-step reasoning: analyze the question, independently derive/calculate the solution, test all multiple-choice options, inspect any code/visual details, and verify correctness.\n" +
+      "\n\nMODE: DEEP THINKING & FIRST-PRINCIPLES REASONING.\n" +
+      "Step 1: Inside <thinking>...</thinking> tags, write your deep step-by-step reasoning: analyze the question, break down the problem, consider edge cases, and verify your logic.\n" +
       "Step 2: Immediately following </thinking>, provide your clean, definitive, user-friendly final answer with clear structure.\n" +
       "Step 3: Conclude on the final line with CONFIDENCE: High or Medium or Low.";
   } else {
     prompt +=
-      "\n\nMODE: LIGHTNING-FAST DIRECT & VERIFIED ANSWER.\n" +
-      "Provide an immediate, definitive, verified answer directly from first principles. State the correct answer/option first, followed by clear concise reasoning. No fluff preamble.\n" +
+      "\n\nMODE: DIRECT ANSWER.\n" +
+      "Provide a clear, accurate, well-structured answer. Get straight to the point — no unnecessary preamble.\n" +
       "Conclude on the final line with CONFIDENCE: High or Medium or Low.";
   }
   return prompt;
@@ -85,6 +111,11 @@ async function getActiveAiMode() {
 }
 
 const DEFAULT_PRESETS = [
+  {
+    id: "none",
+    name: "None — Clean & Direct (Default)",
+    text: "",
+  },
   {
     id: "default",
     name: "General Page Helper & Assistant",
@@ -203,15 +234,29 @@ chrome.runtime.onInstalled.addListener((details) => {
     contexts: ["selection"],
   });
 
-  // Ensure stored presets match refined names, no legacy emojis, and include task_copilot
-  chrome.storage.local.get(["instructionPresets"], (result) => {
-    if (result.instructionPresets && Array.isArray(result.instructionPresets)) {
-      let changed = false;
-      const presets = result.instructionPresets;
+  // Ensure stored presets match refined names, include "none" default, no legacy emojis, and include task_copilot
+  chrome.storage.local.get(["instructionPresets", "activePresetId"], (result) => {
+    let presets = result.instructionPresets;
+    let activeId = result.activePresetId;
+    let changed = false;
+
+    if (!presets || !Array.isArray(presets) || presets.length === 0) {
+      presets = [...DEFAULT_PRESETS];
+      activeId = DEFAULT_PRESETS[0].id; // "none"
+      changed = true;
+    } else {
+      if (!presets.some((p) => p.id === "none")) {
+        const nonePreset = DEFAULT_PRESETS.find((p) => p.id === "none");
+        if (nonePreset) {
+          presets.unshift(nonePreset);
+          changed = true;
+        }
+      }
       const def = presets.find((p) => p.id === "default");
-      if (def && (def.name === "General page & problem solver" || def.text.includes("If this contains a question, quiz, or problem, solve it accurately from first principles"))) {
-        def.name = "General Page Helper & Assistant";
-        def.text = DEFAULT_PRESETS[0].text;
+      const stdDef = DEFAULT_PRESETS.find((p) => p.id === "default");
+      if (def && stdDef && (def.name === "General page & problem solver" || def.text.includes("If this contains a question, quiz, or problem, solve it accurately from first principles"))) {
+        def.name = stdDef.name;
+        def.text = stdDef.text;
         changed = true;
       }
       if (!presets.some((p) => p.id === "task_copilot")) {
@@ -222,29 +267,29 @@ chrome.runtime.onInstalled.addListener((details) => {
         }
       }
       const quiz = presets.find((p) => p.id === "quiz_solver");
-      if (quiz && (!quiz.name.includes("First-Principles") || quiz.name.includes("🎯"))) {
-        quiz.name = "Verified Quiz & MCQ Solver (First-Principles)";
-        quiz.text = DEFAULT_PRESETS.find((p) => p.id === "quiz_solver").text;
+      const stdQuiz = DEFAULT_PRESETS.find((p) => p.id === "quiz_solver");
+      if (quiz && stdQuiz && (!quiz.name.includes("First-Principles") || quiz.name.includes("🎯"))) {
+        quiz.name = stdQuiz.name;
+        quiz.text = stdQuiz.text;
         changed = true;
       }
-      if (!presets.some((p) => p.id === "data_extractor")) {
-        const de = DEFAULT_PRESETS.find((p) => p.id === "data_extractor");
-        if (de) presets.push(de);
+      for (const stdId of ["data_extractor", "summarizer", "ui_critique"]) {
+        if (!presets.some((p) => p.id === stdId)) {
+          const item = DEFAULT_PRESETS.find((p) => p.id === stdId);
+          if (item) {
+            presets.push(item);
+            changed = true;
+          }
+        }
+      }
+      if (!activeId || activeId === "default") {
+        activeId = "none";
         changed = true;
       }
-      if (!presets.some((p) => p.id === "summarizer")) {
-        const sm = DEFAULT_PRESETS.find((p) => p.id === "summarizer");
-        if (sm) presets.push(sm);
-        changed = true;
-      }
-      if (!presets.some((p) => p.id === "ui_critique")) {
-        const ui = DEFAULT_PRESETS.find((p) => p.id === "ui_critique");
-        if (ui) presets.push(ui);
-        changed = true;
-      }
-      if (changed) {
-        chrome.storage.local.set({ instructionPresets: presets });
-      }
+    }
+
+    if (changed) {
+      chrome.storage.local.set({ instructionPresets: presets, activePresetId: activeId });
     }
   });
 
@@ -429,7 +474,7 @@ chrome.runtime.onConnect.addListener((port) => {
     if (tab && tab.id) inFlightTabs.add(tab.id);
 
     try {
-      let providerInfo, aiInstruction;
+      let providerInfo, preset, aiInstruction;
       if (action === "direct") {
         providerInfo = await getActiveProviderAndKey();
         if (providerInfo.provider !== "ollama" && !providerInfo.apiKey) {
@@ -451,25 +496,42 @@ chrome.runtime.onConnect.addListener((port) => {
           return;
         }
         providerInfo = check.providerInfo;
+        preset = check.preset;
         aiInstruction = check.aiInstruction;
       }
 
       let screenshotDataUrl = null;
-      let instruction = aiInstruction;
-      let displayInstruction = aiInstruction;
+      let instruction = "";
+      let displayInstruction = "";
+
+      const userQuestion = (question || "").trim();
+      const hasPreset = preset && preset.id !== "none" && aiInstruction;
 
       if (action === "solve") {
         screenshotDataUrl = await captureTab(tab.windowId);
-        displayInstruction = "[Full Page Screenshot] " + aiInstruction;
+        if (hasPreset) {
+          instruction = userQuestion ? `${userQuestion}\n\n[Mode: ${preset.name}]\n${aiInstruction}` : aiInstruction;
+          displayInstruction = userQuestion ? `${userQuestion} [${preset.name}]` : `[Full Page Screenshot] ${preset.name}`;
+        } else {
+          instruction = userQuestion || "Please analyze what is shown in this screenshot. Explain what is visible, answer any questions or problems shown, or describe key details accurately.";
+          displayInstruction = userQuestion || "[Full Page Screenshot]";
+        }
       } else if (action === "snip" && region) {
         const fullShot = await captureTab(tab.windowId);
         screenshotDataUrl = await cropAndUpscale(fullShot, region);
-        instruction = `${aiInstruction}\n\n(Note: this screenshot is ONLY the specific area the user selected and zoomed into.)`;
-        displayInstruction = "[Selected Area Snip] " + aiInstruction;
+        if (hasPreset) {
+          const baseText = userQuestion ? `${userQuestion}\n\n[Mode: ${preset.name}]\n${aiInstruction}` : aiInstruction;
+          instruction = `${baseText}\n\n(Note: this screenshot is ONLY the specific area the user selected and zoomed into.)`;
+          displayInstruction = userQuestion ? `${userQuestion} [${preset.name}]` : `[Selected Area Snip] ${preset.name}`;
+        } else {
+          const baseText = userQuestion || "Please analyze the content in this selected screenshot area. Explain what is visible, answer any questions or problems shown, or describe key details accurately.";
+          instruction = `${baseText}\n\n(Note: this screenshot is ONLY the specific area the user selected and zoomed into.)`;
+          displayInstruction = userQuestion || "[Selected Area Snip]";
+        }
       } else if (action === "direct") {
         screenshotDataUrl = null;
-        instruction = (question || "").trim();
-        displayInstruction = instruction;
+        instruction = userQuestion;
+        displayInstruction = userQuestion;
       }
 
       await executeConversationTurn({
@@ -536,12 +598,20 @@ async function handleSolve(tab, aiMode, sendResponse) {
     const check = await validateBasics(tab);
     if (!check.ok) return sendResponse(check.response);
     const dataUrl = await captureTab(tab.windowId);
+    const hasPreset = check.preset && check.preset.id !== "none" && check.aiInstruction;
+    const instruction = hasPreset
+      ? check.aiInstruction
+      : "Please analyze what is shown in this screenshot. Explain what is visible, answer any questions or problems shown, or describe key details accurately.";
+    const displayInstruction = hasPreset
+      ? `[Full Page Screenshot] ${check.preset.name}`
+      : "[Full Page Screenshot]";
+
     await executeConversationTurn({
       tab,
       providerInfo: check.providerInfo,
       screenshotDataUrl: dataUrl,
-      instruction: check.aiInstruction,
-      displayInstruction: "[Full Page Screenshot] " + check.aiInstruction,
+      instruction,
+      displayInstruction,
       aiMode,
       sendResponse,
     });
@@ -571,14 +641,21 @@ async function handleSolveRegion(tab, region, aiMode, sendResponse) {
     if (!check.ok) return sendResponse(check.response);
     const fullShot = await captureTab(tab.windowId);
     const croppedDataUrl = await cropAndUpscale(fullShot, region);
-    const focusedInstruction = `${check.aiInstruction}\n\n(Note: this screenshot is ONLY the specific area the user selected and zoomed into.)`;
+    const hasPreset = check.preset && check.preset.id !== "none" && check.aiInstruction;
+    const baseText = hasPreset
+      ? check.aiInstruction
+      : "Please analyze the content in this selected screenshot area. Explain what is visible, answer any questions or problems shown, or describe key details accurately.";
+    const focusedInstruction = `${baseText}\n\n(Note: this screenshot is ONLY the specific area the user selected and zoomed into.)`;
+    const displayInstruction = hasPreset
+      ? `[Selected Area Snip] ${check.preset.name}`
+      : "[Selected Area Snip]";
 
     await executeConversationTurn({
       tab,
       providerInfo: check.providerInfo,
       screenshotDataUrl: croppedDataUrl,
       instruction: focusedInstruction,
-      displayInstruction: "[Selected Area Snip] " + check.aiInstruction,
+      displayInstruction,
       aiMode,
       sendResponse,
     });
@@ -693,7 +770,8 @@ async function handleFollowup(tab, question, aiMode, sendResponse) {
 
 async function validateBasics(tab) {
   const providerInfo = await getActiveProviderAndKey();
-  const aiInstruction = await getActiveInstruction();
+  const preset = await getActivePreset();
+  const aiInstruction = (preset?.text || "").trim();
 
   if (providerInfo.provider !== "ollama" && !providerInfo.apiKey) {
     return {
@@ -713,9 +791,6 @@ async function validateBasics(tab) {
       response: { success: false, error: "This doesn't look like a valid Groq API key (should start with 'gsk_'). Please check Settings." },
     };
   }
-  if (!aiInstruction || !aiInstruction.trim()) {
-    return { ok: false, response: { success: false, error: "Please set or select an instruction in Settings first." } };
-  }
   if (!tab || !tab.windowId) {
     return { ok: false, response: { success: false, error: "Could not read tab information. Please reload the page and try again." } };
   }
@@ -725,7 +800,7 @@ async function validateBasics(tab) {
       response: { success: false, error: "This page (a browser-internal, file, or extension page) cannot be captured. Try this on a regular website." },
     };
   }
-  return { ok: true, providerInfo, aiInstruction };
+  return { ok: true, providerInfo, preset, aiInstruction };
 }
 
 const REQUEST_WINDOW_MS = 60000;
@@ -971,27 +1046,32 @@ async function getActiveProviderAndKey() {
   };
 }
 
-async function getActiveInstruction() {
-  let { instructionPresets = [], activePresetId, aiInstruction } = await chrome.storage.local.get([
+async function getActivePreset() {
+  let { instructionPresets = [], activePresetId } = await chrome.storage.local.get([
     "instructionPresets",
     "activePresetId",
-    "aiInstruction",
   ]);
 
   let updated = false;
   if (!instructionPresets || instructionPresets.length === 0) {
     instructionPresets = DEFAULT_PRESETS;
-    activePresetId = DEFAULT_PRESETS[0].id;
+    activePresetId = "none";
     updated = true;
   } else {
-    // If old default text is present, upgrade to aligned General Page Helper
+    if (!instructionPresets.some((p) => p.id === "none")) {
+      const nonePreset = DEFAULT_PRESETS.find((p) => p.id === "none");
+      if (nonePreset) {
+        instructionPresets.unshift(nonePreset);
+        updated = true;
+      }
+    }
     const defPreset = instructionPresets.find((p) => p.id === "default");
-    if (defPreset && (defPreset.name === "General page & problem solver" || defPreset.text.includes("If this contains a question, quiz, or problem, solve it accurately from first principles"))) {
-      defPreset.name = "General Page Helper & Assistant";
-      defPreset.text = DEFAULT_PRESETS[0].text;
+    const stdDef = DEFAULT_PRESETS.find((p) => p.id === "default");
+    if (defPreset && stdDef && (defPreset.name === "General page & problem solver" || defPreset.text.includes("If this contains a question, quiz, or problem, solve it accurately from first principles"))) {
+      defPreset.name = stdDef.name;
+      defPreset.text = stdDef.text;
       updated = true;
     }
-    // Add task_copilot if missing from presets
     if (!instructionPresets.some((p) => p.id === "task_copilot")) {
       const copilot = DEFAULT_PRESETS.find((p) => p.id === "task_copilot");
       if (copilot) {
@@ -999,21 +1079,40 @@ async function getActiveInstruction() {
         updated = true;
       }
     }
-    // Update quiz_solver if outdated
     const quiz = instructionPresets.find((p) => p.id === "quiz_solver");
-    if (quiz && (!quiz.name.includes("First-Principles") || quiz.name.includes("🎯"))) {
-      quiz.name = "Verified Quiz & MCQ Solver (First-Principles)";
-      quiz.text = DEFAULT_PRESETS.find((p) => p.id === "quiz_solver").text;
+    const stdQuiz = DEFAULT_PRESETS.find((p) => p.id === "quiz_solver");
+    if (quiz && stdQuiz && (!quiz.name.includes("First-Principles") || quiz.name.includes("🎯"))) {
+      quiz.name = stdQuiz.name;
+      quiz.text = stdQuiz.text;
       updated = true;
+    }
+    for (const stdId of ["data_extractor", "summarizer", "ui_critique"]) {
+      if (!instructionPresets.some((p) => p.id === stdId)) {
+        const item = DEFAULT_PRESETS.find((p) => p.id === stdId);
+        if (item) {
+          instructionPresets.push(item);
+          updated = true;
+        }
+      }
     }
   }
 
+  if (!activePresetId) {
+    activePresetId = "none";
+    updated = true;
+  }
+
   if (updated) {
-    await chrome.storage.local.set({ instructionPresets, activePresetId: activePresetId || instructionPresets[0].id });
+    await chrome.storage.local.set({ instructionPresets, activePresetId });
   }
 
   const preset = instructionPresets.find((p) => p.id === activePresetId) || instructionPresets[0];
-  return preset ? preset.text : (aiInstruction || null);
+  return preset || { id: "none", name: "None — Clean & Direct (Default)", text: "" };
+}
+
+async function getActiveInstruction() {
+  const preset = await getActivePreset();
+  return preset ? (preset.text || "") : "";
 }
 
 async function detectBlankOrBlackCapture(dataUrl) {
@@ -1158,7 +1257,8 @@ function isVerificationOrChallenge(text) {
 }
 
 function buildOpenAIMessages(fallbackScreenshotUrl, turns, aiMode = "direct") {
-  const messages = [{ role: "system", content: getSystemPrompt(aiMode) }];
+  const hasScreenshot = !!(fallbackScreenshotUrl || turns.some((t) => t.role === "user" && t.screenshotDataUrl));
+  const messages = [{ role: "system", content: getSystemPrompt(aiMode, hasScreenshot) }];
 
   // Cap inference history to most recent turns to maintain sharp reasoning and prevent compounding old errors
   const inferenceTurns = turns.slice(-MAX_INFERENCE_TURNS);
@@ -1506,7 +1606,7 @@ async function askGeminiMultiTurn(apiKey, screenshotDataUrl, turns, model = "gem
       signal: controller.signal,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        system_instruction: { parts: [{ text: getSystemPrompt(aiMode) }] },
+        system_instruction: { parts: [{ text: getSystemPrompt(aiMode, !!screenshotDataUrl) }] },
         contents,
         generationConfig: { temperature: 0, maxOutputTokens: 2048 },
       }),

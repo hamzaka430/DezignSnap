@@ -9,3 +9,7 @@ Thumbs.db
 # Environment / Scratch
 .env*
 scratch/
+
+# Brag video assets & outputs
+brag-output/
+.agents/

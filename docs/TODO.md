@@ -15,7 +15,9 @@
 - [x] **Decoupled Memory & Active Vision Isolation**: Preserves full 50-turn conversational history while feeding a clean, rolling 1-image context to the AI.
 - [x] **Side Toggle Edge Dock & 1-Minute Auto-Collapse**: Docks flush against screen boundary as a sleek sidebar toggle tab; auto-collapses after 60 seconds of inactivity.
 - [x] **Branded Session PDF Reports & Client-Side Export**: High-resolution thumbnails and clean A4 formatting via offline jsPDF.
-- [x] **Chrome Web Store Submission Package Built**: Packaged lean `dezignsnap-v2.1.1.zip` (210 KB) strictly adhering to Manifest V3 guidelines with all brand icons, CSP compliance, and permission justifications.
+- [x] **Chrome Web Store Submission Package Built**: Packaged lean `dezignsnap-v2.1.2.zip` strictly adhering to Manifest V3 guidelines with all brand icons, CSP compliance, and permission justifications.
+- [x] **Remotely Hosted Code Violation (Blue Argon) Resolved**: Neutralized all external CDN references inside `lib/jspdf.umd.min.js`.
+- [ ] **Submit v2.1.2 Draft to CWS**: Upload `dezignsnap-v2.1.2.zip` to Chrome Web Store Developer Dashboard to clear warning.
 - [x] **Zero CSP Console Warnings**: Completely eliminated `frame-ancestors` meta tag warnings across all extension pages.
 - [x] **Multi-Model Resilient Fallback Engine**: Groq `qwen/qwen3.8-27b` default with auto-discovery and 404 recovery; Gemini 2.5 Flash with ModelService discovery.
 - [x] **Screen Share Stealth & Anti-Capture Shield**: Real-time WebRTC `getDisplayMedia` interception auto-hides HUD/toggles during active screen share in Google Meet/Teams/Zoom Web. Global `Alt+H` panic shortcut and "Screen Share Stealth" toggle completely hide on-screen docks and HUD for 100% capture immunity during desktop or tab sharing; `Escape` key dismisses answer panel in 0ms.

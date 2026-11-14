@@ -94,7 +94,7 @@ page-helper-extension/
 │   ├── design.md          # Design system & color tokens
 │   └── TODO.md            # Active backlog & task list
 ├── dist/                # Packaged release archives
-│   └── dezignsnap-v2.1.1.zip
+│   └── dezignsnap-v2.1.2.zip
 ├── scripts/             # Automation and build tooling
 │   └── build-zip.ps1    # 1-click extension packager (outputs to dist/)
 ├── tasks/               # Structured task plans and roadmaps
