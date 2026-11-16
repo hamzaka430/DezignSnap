@@ -3,6 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script>
+    // Immediate fallback for privacy policy route variations
+    if (window.location.pathname.toLowerCase().includes("privacy")) {
+      window.location.replace("/privacy-policy.html");
+    }
+  </script>
   <meta http-equiv="refresh" content="5;url=/">
   <title>Page Not Found — DezignSnap</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">

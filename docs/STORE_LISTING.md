@@ -22,7 +22,14 @@ Capture webpage screenshots or snip areas for instant visual AI answers powered 
 ## 2. Store Dashboard Summary & Disclosures
 
 ### Privacy Policy Summary (Paste into the "Single Purpose & Data Usage" field)
-DezignSnap adheres strictly to a zero-data-collection, Bring-Your-Own-Key (BYOK) architecture. The extension does not operate any intermediate proxy servers, collects no personal information, and contains no analytics, telemetry, or advertising trackers. Screenshots and text queries are sent directly from the user's browser to their chosen AI provider API (Google Gemini, OpenAI, Groq, OpenRouter) using their personal API key, or processed 100% offline when using local Ollama. All API keys, instruction presets, and session transcripts are stored strictly on the user's device in local browser storage.
+DezignSnap is an on-page visual AI assistant designed to analyze user-selected screenshots, answer visual questions, explain UI elements, and solve technical/academic problems. The extension operates on a strictly client-side, Bring-Your-Own-Key (BYOK) architecture with comprehensive user data protections:
+
+1. User Data Collection: The extension accesses user data solely upon explicit user action: visible viewport screenshots (via activeTab when clicking Snip or Full Page Solve), text prompts, and highlighted webpage text. It does NOT passively monitor screens, collect browsing history, or record personal identifiers.
+2. User Data Handling: Screenshots and prompts are processed in-memory and transmitted directly over encrypted HTTPS (TLS 1.3) to the user's selected third-party AI provider (Google Gemini, OpenAI, Groq, OpenRouter) or handled 100% offline via local Ollama. DezignSnap operates zero middleman servers and does NOT use user data to train AI models.
+3. User Data Storage: All persistent data (API keys, preferences, and FIFO-capped session history) is stored strictly on the user's local device in chrome.storage.local. Zero user data is stored on developer servers or remote databases.
+4. User Data Sharing: Data is sent exclusively to the user's chosen AI API to generate responses. We do NOT sell user data to third parties or data brokers, do NOT transfer data for unrelated purposes, and do NOT use data for credit/lending assessment or targeted advertising.
+
+Complete official Privacy Policy is publicly posted at: https://dezignsnap.dezignwise.com/privacy-policy.html (and https://dezignsnap.dezignwise.com/privacy-policy).
 
 ---
 
