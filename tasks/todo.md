@@ -1,14 +1,10 @@
-# Task List: Repository Architecture & Directory Reorganization
+# Task List: DezignSnap Growth & Intelligence Upgrade
 
-## Tasks
-
-- [x] Task 1: Create directories (`extension/`, `docs/`, `dist/`, `scripts/`)
-- [x] Task 2: Move Chrome extension files into `extension/` via `git mv`
-- [x] Task 3: Verify extension syntax (`node -c`) and relative references
-- [x] Task 4: Move documentation files (`STORE_LISTING.md`, `PROJECT_CONTEXT.md`, `design.md`, `TODO.md`) into `docs/` via `git mv`
-- [x] Task 5: Move `build-zip.ps1` into `scripts/` and modernize it to zip `extension/` into `dist/`
-- [x] Task 6: Move `dezignsnap-v2.1.1.zip` into `dist/` via `git mv`
-- [x] Task 7: Remove redundant duplicate folder `brand_assests/`
-- [x] Task 8: Test `scripts/build-zip.ps1` to verify archive creation in `dist/`
-- [x] Task 9: Update `README.md` and `GEMINI.md` to reflect new project structure
-- [x] Task 10: Commit clean reorganizations following conventional commits
+- [ ] Task 1: Add `DEFAULT_CONFIG` and daily quota manager (`checkAndConsumeDailyQuota`) in `extension/background.js`
+- [ ] Task 2: Integrate daily quota check & BYOK bypass into all AI invocation endpoints in `extension/background.js`
+- [ ] Task 3: Add quota indicator pill in chat panel in `extension/content.js` & `extension/content.css`
+- [ ] Task 4: Upgrade AI system prompts in `extension/background.js` for elite first-principles reasoning
+- [ ] Task 5: Optimize Chrome Web Store metadata in `extension/manifest.json`
+- [ ] Task 6: Overhaul `docs/STORE_LISTING.md` with high-converting ASO & SEO copy
+- [ ] Task 7: Update `web/index.html` with enriched SEO tags, JSON-LD, and free tier copy
+- [ ] Task 8: Test syntax with `node -c` and compile clean release zip with `scripts/build-zip.ps1`

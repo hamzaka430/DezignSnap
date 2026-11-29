@@ -32,6 +32,27 @@
   let hasActiveTurn = false;
   let isRequestInFlight = false;
 
+  // SM-1 FIX: Safety timer prevents permanent deadlock if a callback never fires.
+  // If the AI request takes longer than 50s (45s API timeout + 5s buffer), the
+  // lock is force-released so the UI doesn't freeze forever.
+  let _inFlightTimer = null;
+  const IN_FLIGHT_TIMEOUT_MS = 50_000;
+
+  function setInFlight() {
+    isRequestInFlight = true;
+    clearTimeout(_inFlightTimer);
+    _inFlightTimer = setTimeout(() => {
+      isRequestInFlight = false;
+      _inFlightTimer = null;
+    }, IN_FLIGHT_TIMEOUT_MS);
+  }
+
+  function clearInFlight() {
+    isRequestInFlight = false;
+    clearTimeout(_inFlightTimer);
+    _inFlightTimer = null;
+  }
+
   let domObserver = null;
   let injectionIntervalId = null;
 
@@ -373,6 +394,7 @@
             openDirectChat({ isTrusted: true });
           } else if (message.type === "START_TEXT_QUERY") {
             resetPanel("Text Intelligence");
+            setInFlight();
             appendUserBubble(`Selected: "${message.text}"`);
             appendLoading("Analyzing selected text...");
           } else if (message.type === "SHOW_RESULT") {
@@ -406,6 +428,7 @@
     followupRow.classList.add("ph-hidden");
     panel.classList.remove("ph-hidden");
     hasActiveTurn = false;
+    clearInFlight();
   }
 
   function openDirectChat(e) {
@@ -537,6 +560,7 @@
   }
 
   function handleResponse(response) {
+    clearInFlight();
     clearLoading();
     if (!response) {
       appendError("No response received from background service.");
@@ -554,12 +578,12 @@
   function onSolveClick(e) {
     if (e && !e.isTrusted) return;
     if (isRequestInFlight) return;
-    isRequestInFlight = true;
     resetPanel("Full Page Solve");
+    setInFlight();
     appendLoading("Capturing screenshot and preparing your answer...");
 
     safeSendMessage({ type: "SOLVE_WITH_AI", aiMode: currentAiMode }, (response) => {
-      isRequestInFlight = false;
+      clearInFlight();
       if (response && response.success && response.instructionUsed) {
         clearLoading();
         appendUserBubble(response.instructionUsed);
@@ -625,13 +649,13 @@
 
       const region = { x, y, width, height, dpr: window.devicePixelRatio || 1 };
 
-      isRequestInFlight = true;
       resetPanel("Focused Region Solve");
+      setInFlight();
       appendUserBubble("[Selected Area]");
       appendLoading("Analyzing selected area...");
 
       safeSendMessage({ type: "SOLVE_WITH_AI_REGION", region, aiMode: currentAiMode }, (res) => {
-        isRequestInFlight = false;
+        clearInFlight();
         handleResponse(res);
       });
     }
@@ -662,7 +686,7 @@
     const q = followupInput.value.trim();
     if (!q) return;
 
-    isRequestInFlight = true;
+    setInFlight();
     appendUserBubble(q);
     followupInput.value = "";
     appendLoading(currentAiMode === "thinking" ? "Thinking deeply & formulating response..." : "Answering...");
@@ -672,7 +696,7 @@
     const msgType = hasActiveTurn ? "FOLLOWUP_WITH_AI" : "DIRECT_CHAT_WITH_AI";
 
     safeSendMessage({ type: msgType, question: q, aiMode: currentAiMode }, (res) => {
-      isRequestInFlight = false;
+      clearInFlight();
       handleResponse(res);
     });
   }
@@ -685,7 +709,15 @@
     const original = exportBtn.textContent;
     exportBtn.textContent = "Generating...";
 
+    const exportSafetyTimer = setTimeout(() => {
+      if (exportBtn) {
+        exportBtn.disabled = false;
+        exportBtn.textContent = original;
+      }
+    }, 30_000);
+
     safeSendMessage({ type: "OPEN_SESSION_EXPORT" }, (res) => {
+      clearTimeout(exportSafetyTimer);
       exportBtn.disabled = false;
       exportBtn.textContent = original;
       if (res && !res.success && res.error) {

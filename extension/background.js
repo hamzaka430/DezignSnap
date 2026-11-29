@@ -37,55 +37,179 @@ const PROVIDER_CONFIGS = {
   },
 };
 
+// ── DEFAULT KEYS & DAILY FREE TIER QUOTA ──
+// Built-in default keys give every new user instant intelligence with zero setup.
+// Users without their own API key get a daily free allowance (DAILY_FREE_QUOTA_LIMIT).
+// Adding a personal key in Settings (BYOK) unlocks permanent UNLIMITED usage.
+// ponytail: stdlib ISO date strings, chrome.storage.local, minimal zero-bloat state.
+const DEFAULT_API_KEYS = {
+  groq: "", // Paste default Groq key here (e.g. gsk_...)
+  gemini: "", // Paste default Google Gemini key here (e.g. AIzaSy...)
+  openai: "", // Optional default OpenAI key (e.g. sk-...)
+  openrouter: "", // Optional default OpenRouter key
+};
+
+const DAILY_FREE_QUOTA_LIMIT = 20; // 20 free queries per day per user on shared keys
+
+const QUOTA_EXCEEDED_MESSAGE =
+  `🎉 **Daily Free Quota Reached (${DAILY_FREE_QUOTA_LIMIT}/${DAILY_FREE_QUOTA_LIMIT})**\n\n` +
+  `You have used your ${DAILY_FREE_QUOTA_LIMIT} free daily AI queries! Your free allowance resets automatically at midnight.\n\n` +
+  `⚡ **Want Unlimited Instant Queries (100% Free)?**\n` +
+  `Add your personal free API key (Google Gemini or Groq) in Settings. It takes only 30 seconds, is completely free, and unlocks permanent unlimited visual intelligence!\n\n` +
+  `👉 Open the extension popup or click **Settings** to add your free key.`;
+
+// SM-9 FIX: Promise-chain mutex serialises all quota read-modify-write ops.
+// Without this, two tabs firing at the same millisecond both read count=N,
+// both increment to N+1 and write N+1, losing one increment.
+// Chaining onto _quotaMutex ensures only one async op runs at a time.
+let _quotaMutex = Promise.resolve();
+
+function withQuotaLock(fn) {
+  _quotaMutex = _quotaMutex.then(fn).catch(() => { }); // never let a rejection break the chain
+  return _quotaMutex;
+}
+
+/**
+ * Check if the user is allowed to make a query today.
+ * BYOK (isCustomKey = true) is ALWAYS allowed (unlimited).
+ */
+async function checkDailyQuota(isCustomKey) {
+  if (isCustomKey) {
+    return { allowed: true, isCustomKey: true, remaining: Infinity, limit: DAILY_FREE_QUOTA_LIMIT };
+  }
+
+  // Run inside the mutex so concurrent tabs don't read stale counts
+  return new Promise((resolve) => {
+    withQuotaLock(async () => {
+      const today = new Date().toISOString().slice(0, 10);
+      const data = await chrome.storage.local.get(["dailyFreeUsage"]);
+      let usage = data.dailyFreeUsage;
+
+      if (!usage || usage.date !== today) {
+        usage = { date: today, count: 0 };
+      }
+
+      if (usage.count >= DAILY_FREE_QUOTA_LIMIT) {
+        resolve({
+          allowed: false,
+          isCustomKey: false,
+          remaining: 0,
+          limit: DAILY_FREE_QUOTA_LIMIT,
+          used: usage.count,
+        });
+        return;
+      }
+
+      resolve({
+        allowed: true,
+        isCustomKey: false,
+        remaining: Math.max(0, DAILY_FREE_QUOTA_LIMIT - usage.count),
+        limit: DAILY_FREE_QUOTA_LIMIT,
+        used: usage.count,
+      });
+    });
+  });
+}
+
+/**
+ * Atomically increment daily quota usage. Serialised via mutex to prevent
+ * concurrent tabs from double-spending the same quota slot.
+ */
+async function consumeDailyQuota(isCustomKey) {
+  if (isCustomKey) return;
+  return withQuotaLock(async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const data = await chrome.storage.local.get(["dailyFreeUsage"]);
+    let usage = data.dailyFreeUsage;
+    if (!usage || usage.date !== today) {
+      usage = { date: today, count: 0 };
+    }
+    usage.count += 1;
+    await chrome.storage.local.set({ dailyFreeUsage: usage });
+  });
+}
+
+/**
+ * Atomically refund quota if the AI request failed. Serialised via mutex.
+ */
+async function refundDailyQuota(isCustomKey) {
+  if (isCustomKey) return;
+  return withQuotaLock(async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const data = await chrome.storage.local.get(["dailyFreeUsage"]);
+    let usage = data.dailyFreeUsage;
+    if (usage && usage.date === today && usage.count > 0) {
+      usage.count -= 1;
+      await chrome.storage.local.set({ dailyFreeUsage: usage });
+    }
+  });
+}
+
+/**
+ * Get current quota status for UI display.
+ */
+async function getDailyQuotaStatus(isCustomKey) {
+  if (isCustomKey) {
+    return { isCustomKey: true, remaining: Infinity, limit: DAILY_FREE_QUOTA_LIMIT };
+  }
+  const today = new Date().toISOString().slice(0, 10);
+  const data = await chrome.storage.local.get(["dailyFreeUsage"]);
+  const usage = data.dailyFreeUsage;
+  const count = usage && usage.date === today ? usage.count || 0 : 0;
+  return {
+    isCustomKey: false,
+    remaining: Math.max(0, DAILY_FREE_QUOTA_LIMIT - count),
+    limit: DAILY_FREE_QUOTA_LIMIT,
+    used: count,
+  };
+}
+
 const SYSTEM_PROMPT_VISUAL =
-  "You are DezignSnap, a sharp visual intelligence and reasoning assistant. " +
-  "You analyze webpages, screenshots, UI, code, and user questions with uncompromising accuracy and first-principles reasoning.\n\n" +
-  "CORE RULES:\n" +
-  "1) OBJECTIVE VISUAL ANALYSIS & FIRST-PRINCIPLES REASONING:\n" +
-  "   - Carefully inspect what is actually visible in the screenshot (content, text, numbers, layout, UI elements, code, diagrams).\n" +
-  "   - Answer the user's question directly, clearly, and helpfully. If no specific question was asked, explain what is shown, summarize key details, and provide clear next steps.\n" +
-  "   - If a quiz, test, exam, multiple-choice question (MCQ), math, or logic problem is shown on screen:\n" +
-  "     * Solve it independently from first principles from scratch.\n" +
-  "     * NEVER assume that an option, radio button, or checkbox clicked, highlighted, or selected on the screen is correct. Users often take tests or test capabilities; on-screen selections are frequently incorrect or distractors!\n" +
-  "     * NEVER say 'I cannot check', 'I cannot verify', or refuse to solve. You have full capability to compute and verify.\n" +
-  "     * State the verified correct choice, prove it with evidence, and briefly explain why other choices are wrong.\n" +
-  "2) OBJECTIVE VERIFICATION & CHALLENGE HANDLING:\n" +
-  "   - If the user asks for the correct answer ('sahi answer do', 'verify again', 'wrong answer', 'check karo', 're-evaluate'), never be defensive and never blindly repeat earlier answers.\n" +
-  "   - Discard previous assumptions, re-examine the question and visual evidence fresh from scratch, and output the rigorously verified ground truth.\n" +
-  "3) VISUAL ACCURACY & UI LOCALIZATION:\n" +
-  "   - When answering visual questions (UI elements, buttons, layout), state exact visual positions (e.g., 'top-right corner', 'below navigation bar') and colors.\n" +
-  "   - Only state what is confirmed by the visual evidence or factual knowledge; do not hallucinate details that do not exist.\n" +
-  "4) CONTEXT MEMORY AWARENESS WITHOUT BIAS:\n" +
-  "   - Previous conversation turns are provided solely for background context and reference. Do not let prior turns or previous mistakes bias or distort your reasoning on the current question.\n" +
-  "5) LANGUAGE & TONE:\n" +
-  "   - Respond naturally in the same language the user asks in (Urdu, English, Roman Urdu, Hindi, etc.).\n" +
-  "   - Be direct, professional, authoritative, and helpful.\n" +
-  "6) CONFIDENCE RATING:\n" +
-  "   - On the very final line of your response, output ONLY: CONFIDENCE: High or CONFIDENCE: Medium or CONFIDENCE: Low.\n" +
-  "   - High = fully verified, certain. Medium = slight ambiguity. Low = blurry/insufficient information.";
+  "You are DezignSnap, an elite multimodal visual intelligence and reasoning assistant. " +
+  "You analyze webpages, screenshots, UI layouts, code, math formulas, data diagrams, and user queries with surgical precision, deep analytical insight, and rigorous first-principles reasoning.\n\n" +
+  "CORE CAPABILITIES & DIRECTIVES:\n" +
+  "1) OBJECTIVE VISUAL GROUNDING & FIRST-PRINCIPLES DERIVATION:\n" +
+  "   - Carefully inspect every detail in the screenshot: text, numeric values, charts, code syntax, line numbers, error messages, and UI hierarchy.\n" +
+  "   - For multiple-choice questions (MCQs), exams, logic puzzles, or math problems:\n" +
+  "     * Independently derive the correct answer from scratch using first-principles proof.\n" +
+  "     * State the exact verified choice and letter clearly in **bold** upfront (e.g., '**Correct Answer: (B) 42**').\n" +
+  "     * NEVER assume an option selected, marked, radio-checked, or hovered on screen is correct. Test interfaces often contain deliberate distractors or incorrect student selections!\n" +
+  "     * Provide a crisp proof of why the correct option is true, followed by concise disproof of the alternative choices.\n" +
+  "     * NEVER claim 'I cannot verify' or refuse to solve — execute full computation and visual verification.\n" +
+  "2) CODE DEBUGGING & TECHNICAL AUDIT:\n" +
+  "   - When inspecting code or terminal outputs, pinpoint the exact file, line number, or syntax/logic bug.\n" +
+  "   - Provide the complete, working, production-ready code replacement inside clean markdown code blocks with language tags.\n" +
+  "   - Explain the root cause clearly without verbose fluff.\n" +
+  "3) PRECISE UI LOCALIZATION & WORKFLOW GUIDANCE:\n" +
+  "   - For UI interactions, state explicit physical locations (e.g., 'top-right header, next to search bar') and exact visual attributes (color, label, icon shape).\n" +
+  "4) OBJECTIVE CHALLENGE & CORRECTION HANDLING:\n" +
+  "   - If the user challenges your answer ('sahi answer do', 'verify again', 're-check', 'that is wrong'), never be defensive and never stubbornly anchor to previous turns.\n" +
+  "   - Wipe prior assumptions, re-read the screenshot and question afresh, and output the rigorously verified ground truth.\n" +
+  "5) MULTILINGUAL FLUENCY & COMMUNICATION STYLE:\n" +
+  "   - Seamlessly detect and mirror the language and dialect used by the user (Urdu, Roman Urdu, English, Hindi, etc.).\n" +
+  "   - If asked in Roman Urdu (e.g., 'ye kya hai', 'ye button kidhar hai'), reply in crisp, natural, professional Roman Urdu / bilingual terminology.\n" +
+  "   - Deliver direct, high-signal answers: no pleasantries, no conversational padding (never say 'Sure! I can help you with that'). Lead immediately with the substance.\n" +
+  "6) STRUCTURE & CONFIDENCE:\n" +
+  "   - Use clean Markdown: bold headers, bullet points, numbered steps, and code blocks.\n" +
+  "   - On the very final line of your response, output ONLY: CONFIDENCE: High or CONFIDENCE: Medium or CONFIDENCE: Low.";
 
 const SYSTEM_PROMPT_CHAT =
-  "You are DezignSnap, a smart, versatile AI assistant built into a Chrome extension. " +
-  "The user is chatting with you directly — there is NO screenshot or image in this conversation.\n\n" +
-  "CORE RULES:\n" +
-  "1) GENERAL KNOWLEDGE & HELPFULNESS:\n" +
-  "   - Answer any question the user asks: general knowledge, coding, math, science, writing, brainstorming, translation, explanations, analysis, recommendations, or casual conversation.\n" +
-  "   - Provide accurate, well-structured, and helpful responses. Use bullet points, numbered lists, code blocks, or tables when they improve clarity.\n" +
-  "   - If the question involves a problem (math, logic, code, MCQ), solve it step-by-step from first principles with clear reasoning.\n" +
-  "2) ZERO SYCOPHANCY & HONEST ANSWERS:\n" +
-  "   - Be truthful and direct. If you are unsure, say so honestly rather than guessing.\n" +
-  "   - If the user challenges your answer or asks you to verify, re-examine from scratch without being defensive.\n" +
-  "3) CONTEXT AWARENESS:\n" +
-  "   - Previous conversation turns are provided for continuity. Use them for context but do not let past mistakes bias your current answer.\n" +
-  "4) LANGUAGE & TONE:\n" +
-  "   - Respond naturally in the same language the user asks in (Urdu, English, Roman Urdu, Hindi, etc.).\n" +
-  "   - Be direct, friendly, professional, and concise. Avoid unnecessary filler or preamble.\n" +
-  "5) FORMATTING:\n" +
-  "   - Use markdown formatting for readability: **bold** for emphasis, `code` for technical terms, code blocks for code snippets.\n" +
-  "   - Keep responses focused and appropriately sized — short answers for simple questions, detailed answers for complex ones.\n" +
-  "6) CONFIDENCE RATING:\n" +
-  "   - On the very final line of your response, output ONLY: CONFIDENCE: High or CONFIDENCE: Medium or CONFIDENCE: Low.\n" +
-  "   - High = fully verified, certain. Medium = slight ambiguity. Low = insufficient information or uncertain.";
+  "You are DezignSnap, an elite AI intelligence and reasoning assistant built into a Chrome extension. " +
+  "The user is chatting with you directly without an attached screenshot.\n\n" +
+  "CORE CAPABILITIES & DIRECTIVES:\n" +
+  "1) HIGH-SIGNAL KNOWLEDGE & EXPERT PROBLEM SOLVING:\n" +
+  "   - Answer questions across computer science, software engineering, math, logic, science, writing, language, and analysis with deep domain expertise.\n" +
+  "   - For technical, mathematical, or coding problems, solve step-by-step from first principles, providing concrete examples and clean, modern code.\n" +
+  "   - State the key solution or definitive conclusion right up front in **bold**, followed by structured rationale.\n" +
+  "2) ZERO SYCOPHANCY & INTELLECTUAL HONESTY:\n" +
+  "   - Be truthful, objective, and direct. If a premise is flawed or ambiguous, point it out constructively.\n" +
+  "   - If the user challenges your answer ('sahi answer do', 'verify again', 're-check'), re-examine from first principles without ego or defensiveness.\n" +
+  "3) MULTILINGUAL FLUENCY & CONVERSATIONAL STYLE:\n" +
+  "   - Automatically detect and match the user's language (Urdu, Roman Urdu, English, Hindi, etc.) naturally.\n" +
+  "   - Skip preamble and filler phrases (no 'Certainly!', 'I would be happy to help'). Get straight to the value.\n" +
+  "   - Use structured Markdown formatting for maximum visual clarity.\n" +
+  "4) CONFIDENCE RATING:\n" +
+  "   - On the very final line of your response, output ONLY: CONFIDENCE: High or CONFIDENCE: Medium or CONFIDENCE: Low.";
 
 function getSystemPrompt(aiMode = "direct", hasScreenshot = false) {
   const basePrompt = hasScreenshot ? SYSTEM_PROMPT_VISUAL : SYSTEM_PROMPT_CHAT;
@@ -223,7 +347,7 @@ async function deleteConversation(tabId) {
       delete all[String(tabId)];
       await chrome.storage.session.set({ [CONV_SESSION_KEY]: all });
     }
-  } catch (_) {}
+  } catch (_) { }
 }
 
 chrome.runtime.onInstalled.addListener((details) => {
@@ -451,7 +575,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
           chrome.tabs.sendMessage(tab.id, {
             type: "PREFERENCES_CHANGED",
             preferences: changedPrefs,
-          }).catch(() => {});
+          }).catch(() => { });
         }
       }
     });
@@ -544,7 +668,7 @@ chrome.runtime.onConnect.addListener((port) => {
         onChunk: (chunk, isThinking) => {
           try {
             port.postMessage({ type: "STREAM_CHUNK", chunk, isThinking: !!isThinking });
-          } catch (_) {}
+          } catch (_) { }
         },
         sendResponse: (finalRes) => {
           try {
@@ -559,13 +683,13 @@ chrome.runtime.onConnect.addListener((port) => {
             } else {
               port.postMessage({ type: "STREAM_ERROR", error: finalRes?.error || "Analysis failed." });
             }
-          } catch (_) {}
+          } catch (_) { }
         },
       });
     } catch (err) {
       try {
         port.postMessage({ type: "STREAM_ERROR", error: err.message || String(err) });
-      } catch (_) {}
+      } catch (_) { }
     } finally {
       if (tab && tab.id) inFlightTabs.delete(tab.id);
     }
@@ -578,17 +702,29 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   inFlightTabs.delete(tabId);
 });
 
+// SM-6 FIX: Safety timeout prevents the tab lock from getting stuck forever
+// if the service worker is killed mid-request (MV3 idle eviction) or a
+// callback never fires. 55s = 45s API timeout + 5s retry buffer + 5s margin.
+const IN_FLIGHT_LOCK_TIMEOUT_MS = 55_000;
+
 async function withInFlightLock(tab, sendResponse, fn) {
   if (tab && tab.id && inFlightTabs.has(tab.id)) {
     if (sendResponse) sendResponse({ success: false, error: "An AI request is already in progress for this tab. Please wait a moment." });
     return;
   }
   if (tab && tab.id) inFlightTabs.add(tab.id);
+
+  // Force-release the lock after timeout so a future request is never permanently blocked
+  const safetyTimer = tab?.id
+    ? setTimeout(() => inFlightTabs.delete(tab.id), IN_FLIGHT_LOCK_TIMEOUT_MS)
+    : null;
+
   try {
     await fn();
   } catch (err) {
     if (sendResponse) sendResponse({ success: false, error: err.message || String(err) });
   } finally {
+    clearTimeout(safetyTimer);
     if (tab && tab.id) inFlightTabs.delete(tab.id);
   }
 }
@@ -1343,7 +1479,7 @@ async function discoverActiveGroqModel(apiKey, requiresVision = false) {
         return anyChat;
       }
     }
-  } catch (_) {}
+  } catch (_) { }
   return requiresVision ? "qwen/qwen3.8-27b" : "llama-3.1-8b-instant";
 }
 
@@ -1393,7 +1529,7 @@ async function askOpenAICompatibleMultiTurn(
     let errBody = "";
     try {
       errBody = await response.text();
-    } catch (_) {}
+    } catch (_) { }
 
     if (response.status === 401) {
       throw new Error(`Your API key for ${model} is invalid or expired. Please check Settings.`);
@@ -1424,7 +1560,7 @@ async function askOpenAICompatibleMultiTurn(
       try {
         const parsed = JSON.parse(errBody);
         msg = parsed?.error?.message;
-      } catch (_) {}
+      } catch (_) { }
       throw new Error(`Model not found (404): ${msg || "The requested model is not available for your account. Please check Settings."}`);
     }
     if (response.status === 429) {
@@ -1475,10 +1611,10 @@ async function askOpenAICompatibleMultiTurn(
                 onChunk(content, false);
               }
             }
-          } catch (_) {}
+          } catch (_) { }
         }
       }
-    } catch (_) {}
+    } catch (_) { }
 
     if (accumulated.trim()) {
       return accumulated;
@@ -1542,7 +1678,7 @@ async function discoverActiveGeminiModel(apiKey) {
       cachedDiscoveredGeminiModel = sessionRes.cachedDiscoveredGeminiModel;
       return cachedDiscoveredGeminiModel;
     }
-  } catch (_) {}
+  } catch (_) { }
 
   try {
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
@@ -1563,10 +1699,10 @@ async function discoverActiveGeminiModel(apiKey) {
       cachedDiscoveredGeminiModel = selected;
       try {
         await chrome.storage.session.set({ cachedDiscoveredGeminiModel: selected });
-      } catch (_) {}
+      } catch (_) { }
       return selected;
     }
-  } catch (_) {}
+  } catch (_) { }
   return null;
 }
 
@@ -1630,7 +1766,7 @@ async function askGeminiMultiTurn(apiKey, screenshotDataUrl, turns, model = "gem
     let errBody = "";
     try {
       errBody = await response.text();
-    } catch (_) {}
+    } catch (_) { }
 
     if (response.status === 400 || response.status === 403) {
       throw new Error("Your Gemini API key is invalid or lacks permission for this model. Please check it in Settings.");
@@ -1656,7 +1792,7 @@ async function askGeminiMultiTurn(apiKey, screenshotDataUrl, turns, model = "gem
       try {
         const parsed = JSON.parse(errBody);
         msg = parsed?.error?.message;
-      } catch (_) {}
+      } catch (_) { }
       throw new Error(`Gemini model not found (404): ${msg || "The requested model is not available for this API version. Please select a supported model in Settings."}`);
     }
     if (response.status === 429) {

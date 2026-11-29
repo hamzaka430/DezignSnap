@@ -181,7 +181,13 @@ fallbackAskBtn.addEventListener("click", () => {
   fallbackAskBtn.textContent = "Analyzing...";
   fallbackAnswer.classList.add("hidden");
 
+  const safetyTimer = setTimeout(() => {
+    fallbackAskBtn.disabled = false;
+    fallbackAskBtn.innerHTML = original;
+  }, 50_000);
+
   chrome.runtime.sendMessage({ type: "SOLVE_WITH_AI_ACTIVE_TAB" }, (response) => {
+    clearTimeout(safetyTimer);
     fallbackAskBtn.disabled = false;
     fallbackAskBtn.innerHTML = original;
     fallbackAnswer.classList.remove("hidden");

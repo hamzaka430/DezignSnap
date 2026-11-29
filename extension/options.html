@@ -5,6 +5,42 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://formsubmit.co; object-src 'none';" />
   <title>DezignSnap — Settings &amp; Engine Hub</title>
   <link rel="stylesheet" href="options.css" />
+  <style>
+    /* ── CHROME WEB STORE REQUIRED: Data Notice Bar ── */
+    .data-notice-bar {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      border-left: 4px solid #16a34a;
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin-bottom: 20px;
+      font-size: 13px;
+      color: #374151;
+      line-height: 1.6;
+    }
+    .data-notice-bar strong { color: #111827; }
+    .data-notice-bar code {
+      background: #e5e7eb;
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-size: 12px;
+      font-family: Consolas, monospace;
+    }
+    .data-notice-icon { flex-shrink: 0; color: #16a34a; margin-top: 2px; }
+    .data-notice-link {
+      display: inline-block;
+      margin-left: 6px;
+      color: #4a154b;
+      font-weight: 600;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      white-space: nowrap;
+    }
+    .data-notice-link:hover { color: #611f69; }
+  </style>
 </head>
 <body>
   <div class="wrap">
@@ -15,6 +51,15 @@
         <p class="subtitle">Multi-Engine AI Visual Assistant &amp; Settings Hub</p>
       </div>
     </header>
+
+    <!-- ── CHROME WEB STORE REQUIRED: Prominent Data Disclosure ── -->
+    <div class="data-notice-bar" role="note" aria-label="Privacy and data use notice">
+      <svg class="data-notice-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      <div>
+        <strong>Privacy &amp; Data Notice:</strong> DezignSnap stores your API keys locally on this device only via <code>chrome.storage.local</code>. Screenshots and text prompts are sent <strong>directly</strong> from your browser to your chosen AI provider — they never pass through Dezignwise servers. No personal data is collected or shared by us.
+        <a href="privacy-policy.html" target="_blank" rel="noopener" class="data-notice-link">Full Privacy Policy ↗</a>
+      </div>
+    </div>
 
     <!-- SECTION 1: ENGINE & API KEYS -->
     <section class="card">

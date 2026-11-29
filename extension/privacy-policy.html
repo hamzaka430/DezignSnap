@@ -190,6 +190,70 @@
       </p>
     </div>
 
+    <!-- SECTION 0: CWS DATA CATEGORIES — Required for Chrome Web Store reviewer checklist -->
+    <h2>0. Chrome Web Store Sensitive Data Categories — At a Glance</h2>
+    <p>
+      The following table uses Chrome Web Store User Data Policy terminology to explicitly disclose which data categories DezignSnap handles:
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>CWS Data Category</th>
+            <th>Collected?</th>
+            <th>Details</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Personally Identifiable Information (PII)</strong></td>
+            <td>❌ No</td>
+            <td>No name, email address, phone number, or government ID collected or processed.</td>
+          </tr>
+          <tr>
+            <td><strong>Health / Medical Information</strong></td>
+            <td>❌ No</td>
+            <td>Not collected, accessed, or processed under any circumstances.</td>
+          </tr>
+          <tr>
+            <td><strong>Financial / Payment Information</strong></td>
+            <td>❌ No</td>
+            <td>No credit card numbers, bank details, or financial credentials collected.</td>
+          </tr>
+          <tr>
+            <td><strong>Authentication Credentials</strong></td>
+            <td>⚠️ Third-party API keys only</td>
+            <td>User-provided API keys (Groq, Gemini, OpenAI, OpenRouter) stored locally in <code>chrome.storage.local</code>. <strong>Never transmitted to Dezignwise.</strong> Sent only to the official provider endpoint you configured.</td>
+          </tr>
+          <tr>
+            <td><strong>Personal Communications</strong></td>
+            <td>❌ No</td>
+            <td>No emails, messages, or private communications accessed or processed.</td>
+          </tr>
+          <tr>
+            <td><strong>Location Data</strong></td>
+            <td>❌ No</td>
+            <td>No GPS, IP geolocation, or location signals collected.</td>
+          </tr>
+          <tr>
+            <td><strong>Web history</strong></td>
+            <td>⚠️ Minimal — at query time only</td>
+            <td>The URL and title of the active tab are read <em>only at the moment you submit a query</em>, solely to label your local session and populate PDF export headers. Not transmitted to Dezignwise. Not logged or profiled.</td>
+          </tr>
+          <tr>
+            <td><strong>User activity</strong></td>
+            <td>❌ No</td>
+            <td>No network monitoring, no mouse position tracking, no scroll logging, and zero keystroke logging. Extension operates only on explicit user button clicks.</td>
+          </tr>
+          <tr>
+            <td><strong>Website content</strong></td>
+            <td>⚠️ User-initiated Visual Captures &amp; Text Selections</td>
+            <td>Screenshots (images) and highlighted text (text) captured <em>strictly upon direct user action</em> (Alt+S, Alt+A, or right-click "Ask AI"). Sent directly to your selected AI provider for real-time analysis. Never stored on Dezignwise servers. No background scraping.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
     <!-- SECTION 1: COLLECTION -->
     <h2>1. User Data Collection (Information We Collect and Access)</h2>
     <p>
